@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#0b0f1a" />
+<!-- iOS PWA full-screen -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Space Shooter Tycoon</title>
+<link rel="manifest" href="manifest.json" />
+<style>
+  :root{--bg:#0b0f1a;--ink:#e8ecf7}
+  *{box-sizing:border-box;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+  /* Fill the *visual* viewport (fixes mobile browser bars) */
+  #cv{
+    position:fixed; inset:0; display:block; background:#070a12;
+    width:100dvw; height:100dvh;           /* key for full screen */
+    touch-action:none;
+  }
+  /* “Rotate” overlay for portrait */
+  #rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+          background:rgba(0,0,0,.7);color:#fff;z-index:10;text-align:center;padding:16px}
+  #rotate h2{margin:0}
+  @media(orientation:portrait){ #rotate{display:flex} }
+</style>
+</head>
+<body>
+<canvas id="cv" width="960" height="540" aria-label="game"></canvas>
+<div id="rotate"><h2>Please rotate your device to landscape</h2></div>
+
+<script>
+/* ========== Fullscreen + Orientation lock on first touch ========== */
+async function goFullscreenAndLock() {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen().catch(()=>{});
+    }
+    if (screen.orientation?.lock) {
+      await screen.orientation.lock('landscape').catch(()=>{});
+    }
+  } catch(_){}
+}
+window.addEventListener('pointerdown', goFullscreenAndLock, { once:true });
+
+/* ========== Canvas: true pixel size & crisp scaling ========== */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d', { alpha:false });
+
+function fitCanvas() {
+  // Use the rendered size of the CSS box, not window.innerWidth/Height.
+  const rect = cv.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1); // cap DPR for perf
+  const w = Math.max(1, Math.floor(rect.width  * dpr));
+  const h = Math.max(1, Math.floor(rect.height * dpr));
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w; cv.height = h;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels
+  }
+}
+new ResizeObserver(fitCanvas).observe(cv);
+window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 150));
+fitCanvas();
+
+/* ========== Minimal demo loop (replace with your game loop) ========== */
+let t0 = performance.now();
+function loop(t){
+  fitCanvas();
+  const w = cv.clientWidth, h = cv.clientHeight;
+
+  // background
+  ctx.fillStyle = '#05080f'; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle = '#0f1726';
+  for (let i=0;i<100;i++){
+    const x=((i*73 + (t*0.03)) % w), y=((i*131 + (t*0.05)) % h);
+    ctx.fillRect(x, y, 2, 2);
+  }
+  // center marker (shows true centering)
+  ctx.fillStyle = '#7bd88f';
+  ctx.beginPath(); ctx.arc(w/2, h/2, 14, 0, Math.PI*2); ctx.fill();
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ========== PWA: register SW for offline ========== */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
